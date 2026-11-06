@@ -22,7 +22,8 @@ import { setSessionResults, AnswerRecord } from '../../lib/session-store'
 import { saveActiveSession, getActiveSession, clearActiveSession } from '../../lib/active-session-store'
 
 const SCREEN_HEIGHT = Dimensions.get('window').height
-const SHEET_HEIGHT = Math.round(SCREEN_HEIGHT * 0.68)
+const ACTION_BAR_HEIGHT = 68
+const SHEET_HEIGHT = Math.round((SCREEN_HEIGHT - ACTION_BAR_HEIGHT) * 0.85)
 
 interface Choice {
   key: string
@@ -76,38 +77,29 @@ function timerColor(secs: number): string {
 
 interface SheetProps {
   onClose: () => void
-  onNext: () => void
   selectedAnswer: string | null
   gridInAnswer: string
   isGridIn: boolean
-  isLast: boolean
 }
 
-function AnswerBar({ selectedAnswer, gridInAnswer, isGridIn, onNext, isLast, onClose }: Omit<SheetProps, 'onClose'> & { onClose: () => void }) {
+function AnswerStatusBanner({ selectedAnswer, gridInAnswer, isGridIn }: Omit<SheetProps, 'onClose'>) {
   const hasAnswer = isGridIn ? gridInAnswer.trim().length > 0 : !!selectedAnswer
   return (
     <View style={sheetBarStyles.bar}>
-      <View style={sheetBarStyles.answerInfo}>
-        {hasAnswer ? (
-          <>
-            <View style={sheetBarStyles.dot} />
-            <Text style={sheetBarStyles.answerLabel}>
-              {isGridIn ? `Answer: ${gridInAnswer}` : `Selected: ${selectedAnswer}`}
-            </Text>
-          </>
-        ) : (
-          <Text style={sheetBarStyles.noAnswer}>No answer selected</Text>
-        )}
-      </View>
-      <TouchableOpacity
-        style={[sheetBarStyles.nextBtn, hasAnswer && sheetBarStyles.nextBtnActive]}
-        onPress={() => { onClose(); setTimeout(onNext, 240) }}
-        activeOpacity={0.8}
-      >
-        <Text style={[sheetBarStyles.nextBtnText, hasAnswer && sheetBarStyles.nextBtnTextActive]}>
-          {isLast ? 'Review →' : 'Next →'}
-        </Text>
-      </TouchableOpacity>
+      {hasAnswer ? (
+        <>
+          <View style={sheetBarStyles.dot} />
+          <Text style={sheetBarStyles.answerLabel}>
+            {isGridIn ? `Your answer: ${gridInAnswer}` : `Selected: ${selectedAnswer}`}
+          </Text>
+          <Text style={sheetBarStyles.answerHint}>Tap Next → in the bar below</Text>
+        </>
+      ) : (
+        <>
+          <View style={sheetBarStyles.dotEmpty} />
+          <Text style={sheetBarStyles.noAnswer}>No answer yet — close sheet to answer</Text>
+        </>
+      )}
     </View>
   )
 }
@@ -117,30 +109,20 @@ const sheetBarStyles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: 16,
-    paddingVertical: 10,
+    paddingVertical: 9,
     borderBottomWidth: 1,
     borderBottomColor: Colors.border,
-    backgroundColor: Colors.card,
-    gap: 10,
+    backgroundColor: Colors.correct + '12',
+    gap: 8,
   },
-  answerInfo: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 6 },
-  dot: { width: 8, height: 8, borderRadius: 4, backgroundColor: Colors.correct },
-  answerLabel: { color: Colors.correct, fontSize: 13, fontWeight: '600' },
-  noAnswer: { color: Colors.textSecondary, fontSize: 13 },
-  nextBtn: {
-    paddingVertical: 8,
-    paddingHorizontal: 18,
-    borderRadius: 10,
-    backgroundColor: Colors.card,
-    borderWidth: 1.5,
-    borderColor: Colors.border,
-  },
-  nextBtnActive: { backgroundColor: Colors.primary, borderColor: Colors.primary },
-  nextBtnText: { color: Colors.textSecondary, fontSize: 14, fontWeight: '700' },
-  nextBtnTextActive: { color: Colors.bg },
+  dot: { width: 8, height: 8, borderRadius: 4, backgroundColor: Colors.correct, flexShrink: 0 },
+  dotEmpty: { width: 8, height: 8, borderRadius: 4, backgroundColor: Colors.border, flexShrink: 0 },
+  answerLabel: { color: Colors.correct, fontSize: 13, fontWeight: '700', flex: 1 },
+  answerHint: { color: Colors.correct + 'aa', fontSize: 11, fontStyle: 'italic' },
+  noAnswer: { color: Colors.textSecondary, fontSize: 13, flex: 1 },
 })
 
-function DesmosSheet({ onClose, onNext, selectedAnswer, gridInAnswer, isGridIn, isLast }: SheetProps) {
+function DesmosSheet({ onClose, selectedAnswer, gridInAnswer, isGridIn }: SheetProps) {
   const translateY = useRef(new Animated.Value(SHEET_HEIGHT)).current
 
   useState(() => {
@@ -164,13 +146,10 @@ function DesmosSheet({ onClose, onNext, selectedAnswer, gridInAnswer, isGridIn, 
           <Text style={styles.sheetCloseText}>✕ Close</Text>
         </TouchableOpacity>
       </View>
-      <AnswerBar
+      <AnswerStatusBanner
         selectedAnswer={selectedAnswer}
         gridInAnswer={gridInAnswer}
         isGridIn={isGridIn}
-        isLast={isLast}
-        onNext={onNext}
-        onClose={close}
       />
       {Platform.OS === 'web' ? (
         (() => {
@@ -372,7 +351,7 @@ const REF_SECTIONS = [
   },
 ]
 
-function RefSheet({ onClose, onNext, selectedAnswer, gridInAnswer, isGridIn, isLast }: SheetProps) {
+function RefSheet({ onClose, selectedAnswer, gridInAnswer, isGridIn }: SheetProps) {
   const translateY = useRef(new Animated.Value(SHEET_HEIGHT)).current
 
   useState(() => {
@@ -397,13 +376,10 @@ function RefSheet({ onClose, onNext, selectedAnswer, gridInAnswer, isGridIn, isL
           <Text style={styles.sheetCloseText}>✕ Close</Text>
         </TouchableOpacity>
       </View>
-      <AnswerBar
+      <AnswerStatusBanner
         selectedAnswer={selectedAnswer}
         gridInAnswer={gridInAnswer}
         isGridIn={isGridIn}
-        isLast={isLast}
-        onNext={onNext}
-        onClose={close}
       />
       <ScrollView contentContainerStyle={styles.refContent}>
         {REF_SECTIONS.map(({ section, items }) => (
@@ -670,15 +646,6 @@ export default function QuestionScreen() {
     <SafeAreaView style={styles.safeArea}>
       {/* Header */}
       <View style={styles.header}>
-        <TouchableOpacity
-          onPress={handleBack}
-          style={styles.backBtn}
-          disabled={currentIndex === 0}
-          activeOpacity={0.7}
-        >
-          <Text style={[styles.backBtnText, currentIndex === 0 && styles.backBtnDisabled]}>←</Text>
-        </TouchableOpacity>
-
         <View style={styles.domainGroup}>
           <Text style={styles.domainTag} numberOfLines={1}>{question.domain}</Text>
           {question.difficulty ? (
@@ -830,61 +797,82 @@ export default function QuestionScreen() {
           </View>
         )}
 
-        {/* Next / Review */}
-        <TouchableOpacity
-          style={styles.submitButton}
-          onPress={handleNext}
-          activeOpacity={0.8}
-        >
-          <Text style={styles.submitButtonText}>
-            {currentIndex + 1 === total ? 'Review & Submit →' : 'Next →'}
-          </Text>
-        </TouchableOpacity>
-
-        {/* Skip hint when nothing answered */}
-        {!(isGridIn ? gridInAnswer.trim() : selectedChoice) && (
-          <Text style={styles.skipHint}>No answer selected — tap Next to skip this question</Text>
-        )}
       </ScrollView>
 
-      {/* Math FABs (calc + reference) */}
-      {isMath && !showCalc && !showRefSheet && (
-        <View style={styles.fabRow}>
-          <TouchableOpacity
-            style={styles.calcFab}
-            onPress={() => setShowRefSheet(true)}
-            activeOpacity={0.85}
-          >
-            <Text style={styles.calcFabText}>📐</Text>
-          </TouchableOpacity>
-          <TouchableOpacity
-            style={styles.calcFab}
-            onPress={() => setShowCalc(true)}
-            activeOpacity={0.85}
-          >
-            <Text style={styles.calcFabText}>🧮</Text>
-          </TouchableOpacity>
+      {/* ── Fixed action bar — always visible even when sheet is open ─────────── */}
+      <View style={styles.actionBar}>
+        {/* Previous */}
+        <TouchableOpacity
+          style={[styles.actionNavBtn, currentIndex === 0 && styles.actionNavBtnDisabled]}
+          onPress={handleBack}
+          disabled={currentIndex === 0}
+          activeOpacity={0.7}
+          accessibilityLabel="Previous question"
+          accessibilityRole="button"
+          accessibilityState={{ disabled: currentIndex === 0 }}
+        >
+          <Text style={[styles.actionNavText, currentIndex === 0 && styles.actionNavTextDisabled]}>← Prev</Text>
+        </TouchableOpacity>
+
+        {/* Middle: answer indicator + math tools */}
+        <View style={styles.actionMiddle}>
+          {isMath ? (
+            <View style={styles.mathTools}>
+              <TouchableOpacity
+                style={[styles.mathToolBtn, showRefSheet && styles.mathToolBtnActive]}
+                onPress={() => { setShowCalc(false); setShowRefSheet(v => !v) }}
+                activeOpacity={0.8}
+                accessibilityLabel="Formula sheet"
+              >
+                <Text style={styles.mathToolEmoji}>📐</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[styles.mathToolBtn, showCalc && styles.mathToolBtnActive]}
+                onPress={() => { setShowRefSheet(false); setShowCalc(v => !v) }}
+                activeOpacity={0.8}
+                accessibilityLabel="Calculator"
+              >
+                <Text style={styles.mathToolEmoji}>🧮</Text>
+              </TouchableOpacity>
+            </View>
+          ) : null}
+          <View style={[styles.answerPill, (isGridIn ? gridInAnswer.trim() : selectedChoice) ? styles.answerPillFilled : null]}>
+            <Text style={[styles.answerPillText, (isGridIn ? gridInAnswer.trim() : selectedChoice) ? styles.answerPillTextFilled : null]} numberOfLines={1}>
+              {isGridIn
+                ? (gridInAnswer.trim() ? `✓ ${gridInAnswer}` : 'Enter answer above')
+                : (selectedChoice ? `✓ ${selectedChoice}` : 'Choose an answer')}
+            </Text>
+          </View>
         </View>
-      )}
+
+        {/* Next / Review */}
+        <TouchableOpacity
+          style={[styles.actionNextBtn, (isGridIn ? gridInAnswer.trim() : selectedChoice) ? styles.actionNextBtnFilled : null]}
+          onPress={handleNext}
+          activeOpacity={0.8}
+          accessibilityLabel={currentIndex + 1 === total ? 'Review and submit' : 'Next question'}
+          accessibilityRole="button"
+        >
+          <Text style={[styles.actionNextText, (isGridIn ? gridInAnswer.trim() : selectedChoice) ? styles.actionNextTextFilled : null]}>
+            {currentIndex + 1 === total ? 'Review' : 'Next →'}
+          </Text>
+        </TouchableOpacity>
+      </View>
 
       {showCalc && (
         <DesmosSheet
           onClose={() => setShowCalc(false)}
-          onNext={handleNext}
           selectedAnswer={selectedChoice}
           gridInAnswer={gridInAnswer}
           isGridIn={isGridIn}
-          isLast={currentIndex + 1 === total}
         />
       )}
       {showRefSheet && (
         <RefSheet
           onClose={() => setShowRefSheet(false)}
-          onNext={handleNext}
           selectedAnswer={selectedChoice}
           gridInAnswer={gridInAnswer}
           isGridIn={isGridIn}
-          isLast={currentIndex + 1 === total}
         />
       )}
 
@@ -1012,9 +1000,6 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
     gap: 6,
   },
-  backBtn: { padding: 4, minWidth: 28 },
-  backBtnText: { color: Colors.primary, fontSize: 20, fontWeight: '600' },
-  backBtnDisabled: { opacity: 0.25 },
   domainGroup: {
     flex: 1,
     flexDirection: 'row',
@@ -1072,7 +1057,7 @@ const styles = StyleSheet.create({
   },
 
   // Scroll content
-  container: { padding: 20, paddingBottom: 120 },
+  container: { padding: 20, paddingBottom: ACTION_BAR_HEIGHT + 32 },
 
   passageCard: {
     backgroundColor: Colors.card,
@@ -1192,49 +1177,102 @@ const styles = StyleSheet.create({
   },
   gridInHint: { color: Colors.textSecondary, fontSize: 12 },
 
-  submitButton: {
-    backgroundColor: Colors.primary,
-    borderRadius: 12,
-    paddingVertical: 16,
-    alignItems: 'center',
-  },
-  submitButtonText: { color: Colors.bg, fontSize: 16, fontWeight: '700' },
-  skipHint: {
-    color: Colors.textSecondary,
-    fontSize: 12,
-    textAlign: 'center',
-    marginTop: 10,
-  },
-
-  // FABs
-  fabRow: {
+  // Fixed action bar
+  actionBar: {
     position: 'absolute',
-    bottom: 28,
-    right: 16,
-    flexDirection: 'column',
-    gap: 10,
+    bottom: 0,
+    left: 0,
+    right: 0,
+    height: ACTION_BAR_HEIGHT,
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 10,
+    gap: 8,
+    backgroundColor: Colors.bg,
+    borderTopWidth: 1,
+    borderTopColor: Colors.border,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: -2 },
+    shadowOpacity: 0.12,
+    shadowRadius: 6,
+    elevation: 8,
   },
-  calcFab: {
-    width: 52,
-    height: 52,
-    borderRadius: 26,
-    backgroundColor: Colors.card,
-    borderWidth: 1,
+  actionNavBtn: {
+    minWidth: 70,
+    height: 44,
+    borderRadius: 10,
+    borderWidth: 1.5,
     borderColor: Colors.border,
     alignItems: 'center',
     justifyContent: 'center',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.18,
-    shadowRadius: 4,
-    elevation: 4,
+    backgroundColor: Colors.card,
+    paddingHorizontal: 10,
   },
-  calcFabText: { fontSize: 24 },
+  actionNavBtnDisabled: { opacity: 0.3 },
+  actionNavText: { color: Colors.primary, fontSize: 14, fontWeight: '700' },
+  actionNavTextDisabled: { color: Colors.textSecondary },
+  actionMiddle: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    justifyContent: 'center',
+  },
+  mathTools: { flexDirection: 'row', gap: 6 },
+  mathToolBtn: {
+    width: 40,
+    height: 40,
+    borderRadius: 10,
+    borderWidth: 1.5,
+    borderColor: Colors.border,
+    backgroundColor: Colors.card,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  mathToolBtnActive: {
+    borderColor: Colors.primary,
+    backgroundColor: Colors.primary + '20',
+  },
+  mathToolEmoji: { fontSize: 18 },
+  answerPill: {
+    flex: 1,
+    height: 34,
+    borderRadius: 17,
+    backgroundColor: Colors.card,
+    borderWidth: 1.5,
+    borderColor: Colors.border,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 10,
+  },
+  answerPillFilled: {
+    backgroundColor: Colors.correct + '18',
+    borderColor: Colors.correct,
+  },
+  answerPillText: { color: Colors.textSecondary, fontSize: 12, fontWeight: '600' },
+  answerPillTextFilled: { color: Colors.correct },
+  actionNextBtn: {
+    minWidth: 80,
+    height: 44,
+    borderRadius: 10,
+    borderWidth: 1.5,
+    borderColor: Colors.border,
+    backgroundColor: Colors.card,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 12,
+  },
+  actionNextBtnFilled: {
+    backgroundColor: Colors.primary,
+    borderColor: Colors.primary,
+  },
+  actionNextText: { color: Colors.textSecondary, fontSize: 14, fontWeight: '700' },
+  actionNextTextFilled: { color: Colors.bg },
 
-  // Bottom sheets
+  // Bottom sheets — bottom: ACTION_BAR_HEIGHT so sheet never covers the action bar
   sheet: {
     position: 'absolute',
-    bottom: 0,
+    bottom: ACTION_BAR_HEIGHT,
     left: 0,
     right: 0,
     height: SHEET_HEIGHT,
@@ -1243,7 +1281,7 @@ const styles = StyleSheet.create({
     borderTopRightRadius: 20,
     borderTopWidth: 1,
     borderColor: Colors.border,
-    overflow: 'visible',
+    overflow: 'hidden',
   },
   sheetHandle: {
     flexDirection: 'row',
