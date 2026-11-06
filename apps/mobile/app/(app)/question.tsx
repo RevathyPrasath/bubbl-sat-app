@@ -886,7 +886,9 @@ export default function QuestionScreen() {
             <Text style={[styles.answerPillText, (isGridIn ? gridInAnswer.trim() : selectedChoice) ? styles.answerPillTextFilled : null]} numberOfLines={1}>
               {isGridIn
                 ? (gridInAnswer.trim() ? `✓ ${gridInAnswer}` : 'Enter answer above')
-                : (selectedChoice ? `✓ ${selectedChoice}` : 'Choose an answer')}
+                : selectedChoice
+                  ? `✓ ${question.choices?.find(c => c.key === selectedChoice)?.text ?? selectedChoice}`
+                  : 'Choose an answer'}
             </Text>
           </View>
         </View>
