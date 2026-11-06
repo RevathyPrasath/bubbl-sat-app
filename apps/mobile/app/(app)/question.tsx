@@ -11,6 +11,8 @@ import {
   Platform,
   Dimensions,
   Modal,
+  LayoutAnimation,
+  UIManager,
 } from 'react-native'
 import { useState, useRef, useEffect, useCallback } from 'react'
 import { router, useLocalSearchParams } from 'expo-router'
@@ -23,7 +25,12 @@ import { saveActiveSession, getActiveSession, clearActiveSession } from '../../l
 
 const SCREEN_HEIGHT = Dimensions.get('window').height
 const ACTION_BAR_HEIGHT = 68
-const SHEET_HEIGHT = Math.round((SCREEN_HEIGHT - ACTION_BAR_HEIGHT) * 0.85)
+// Sheet takes ~50% of screen; question content gets the rest above it
+const SHEET_HEIGHT = Math.round(SCREEN_HEIGHT * 0.50)
+
+if (Platform.OS === 'android') {
+  UIManager.setLayoutAnimationEnabledExperimental?.(true)
+}
 
 interface Choice {
   key: string
@@ -684,6 +691,8 @@ export default function QuestionScreen() {
         <View style={[styles.progressFill, { width: `${progress}%` }]} />
       </View>
 
+      {/* Question zone — flex:1 so it shrinks when sheet zone appears */}
+      <View style={styles.questionZone}>
       <ScrollView
         contentContainerStyle={styles.container}
         keyboardShouldPersistTaps="handled"
@@ -798,8 +807,37 @@ export default function QuestionScreen() {
         )}
 
       </ScrollView>
+      </View>{/* end questionZone */}
 
-      {/* ── Fixed action bar — always visible even when sheet is open ─────────── */}
+      {/* Sheet zone — flex sibling, NOT an overlay. Choices remain visible above. */}
+      {(showCalc || showRefSheet) && (
+        <View style={styles.sheetZone}>
+          {showCalc && (
+            <DesmosSheet
+              onClose={() => {
+                LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut)
+                setShowCalc(false)
+              }}
+              selectedAnswer={selectedChoice}
+              gridInAnswer={gridInAnswer}
+              isGridIn={isGridIn}
+            />
+          )}
+          {showRefSheet && (
+            <RefSheet
+              onClose={() => {
+                LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut)
+                setShowRefSheet(false)
+              }}
+              selectedAnswer={selectedChoice}
+              gridInAnswer={gridInAnswer}
+              isGridIn={isGridIn}
+            />
+          )}
+        </View>
+      )}
+
+      {/* ── Action bar — in-flow, always visible ─────────────────────────────── */}
       <View style={styles.actionBar}>
         {/* Previous */}
         <TouchableOpacity
@@ -820,7 +858,11 @@ export default function QuestionScreen() {
             <View style={styles.mathTools}>
               <TouchableOpacity
                 style={[styles.mathToolBtn, showRefSheet && styles.mathToolBtnActive]}
-                onPress={() => { setShowCalc(false); setShowRefSheet(v => !v) }}
+                onPress={() => {
+                  LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut)
+                  setShowCalc(false)
+                  setShowRefSheet(v => !v)
+                }}
                 activeOpacity={0.8}
                 accessibilityLabel="Formula sheet"
               >
@@ -828,7 +870,11 @@ export default function QuestionScreen() {
               </TouchableOpacity>
               <TouchableOpacity
                 style={[styles.mathToolBtn, showCalc && styles.mathToolBtnActive]}
-                onPress={() => { setShowRefSheet(false); setShowCalc(v => !v) }}
+                onPress={() => {
+                  LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut)
+                  setShowRefSheet(false)
+                  setShowCalc(v => !v)
+                }}
                 activeOpacity={0.8}
                 accessibilityLabel="Calculator"
               >
@@ -858,23 +904,6 @@ export default function QuestionScreen() {
           </Text>
         </TouchableOpacity>
       </View>
-
-      {showCalc && (
-        <DesmosSheet
-          onClose={() => setShowCalc(false)}
-          selectedAnswer={selectedChoice}
-          gridInAnswer={gridInAnswer}
-          isGridIn={isGridIn}
-        />
-      )}
-      {showRefSheet && (
-        <RefSheet
-          onClose={() => setShowRefSheet(false)}
-          selectedAnswer={selectedChoice}
-          gridInAnswer={gridInAnswer}
-          isGridIn={isGridIn}
-        />
-      )}
 
       {/* Review modal */}
       <Modal visible={showReview} animationType="slide" transparent>
@@ -1057,7 +1086,18 @@ const styles = StyleSheet.create({
   },
 
   // Scroll content
-  container: { padding: 20, paddingBottom: ACTION_BAR_HEIGHT + 32 },
+  // Question zone — takes all space above the sheet zone
+  questionZone: { flex: 1, overflow: 'hidden' },
+
+  // Sheet zone — fixed height flex sibling; sheet never overlays question content
+  sheetZone: {
+    height: SHEET_HEIGHT,
+    overflow: 'hidden',
+    borderTopWidth: 1,
+    borderTopColor: Colors.border,
+  },
+
+  container: { padding: 20, paddingBottom: 24 },
 
   passageCard: {
     backgroundColor: Colors.card,
@@ -1177,12 +1217,8 @@ const styles = StyleSheet.create({
   },
   gridInHint: { color: Colors.textSecondary, fontSize: 12 },
 
-  // Fixed action bar
+  // Action bar — in-flow flex child, always at bottom of SafeAreaView
   actionBar: {
-    position: 'absolute',
-    bottom: 0,
-    left: 0,
-    right: 0,
     height: ACTION_BAR_HEIGHT,
     flexDirection: 'row',
     alignItems: 'center',
@@ -1269,19 +1305,10 @@ const styles = StyleSheet.create({
   actionNextText: { color: Colors.textSecondary, fontSize: 14, fontWeight: '700' },
   actionNextTextFilled: { color: Colors.bg },
 
-  // Bottom sheets — bottom: ACTION_BAR_HEIGHT so sheet never covers the action bar
+  // Sheet — fills its sheetZone container (not absolute)
   sheet: {
-    position: 'absolute',
-    bottom: ACTION_BAR_HEIGHT,
-    left: 0,
-    right: 0,
-    height: SHEET_HEIGHT,
+    flex: 1,
     backgroundColor: Colors.bg,
-    borderTopLeftRadius: 20,
-    borderTopRightRadius: 20,
-    borderTopWidth: 1,
-    borderColor: Colors.border,
-    overflow: 'hidden',
   },
   sheetHandle: {
     flexDirection: 'row',
