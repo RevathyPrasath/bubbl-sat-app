@@ -129,20 +129,24 @@ const sheetBarStyles = StyleSheet.create({
   noAnswer: { color: Colors.textSecondary, fontSize: 13, flex: 1 },
 })
 
-function DesmosSheet({ onClose, selectedAnswer, gridInAnswer, isGridIn }: SheetProps) {
-  const translateY = useRef(new Animated.Value(SHEET_HEIGHT)).current
+function DesmosSheet({ onClose, selectedAnswer, gridInAnswer, isGridIn, visible }: SheetProps & { visible: boolean }) {
+  const translateY = useRef(new Animated.Value(visible ? 0 : SHEET_HEIGHT)).current
 
-  useState(() => {
-    Animated.spring(translateY, {
-      toValue: 0,
-      useNativeDriver: true,
-      tension: 65,
-      friction: 11,
-    }).start()
-  })
+  useEffect(() => {
+    if (visible) {
+      Animated.spring(translateY, {
+        toValue: 0,
+        useNativeDriver: true,
+        tension: 65,
+        friction: 11,
+      }).start()
+    } else {
+      Animated.timing(translateY, { toValue: SHEET_HEIGHT, duration: 220, useNativeDriver: true }).start()
+    }
+  }, [visible])
 
   function close() {
-    Animated.timing(translateY, { toValue: SHEET_HEIGHT, duration: 220, useNativeDriver: true }).start(onClose)
+    onClose()
   }
 
   return (
@@ -809,33 +813,37 @@ export default function QuestionScreen() {
       </ScrollView>
       </View>{/* end questionZone */}
 
-      {/* Sheet zone — flex sibling, NOT an overlay. Choices remain visible above. */}
-      {(showCalc || showRefSheet) && (
-        <View style={styles.sheetZone}>
-          {showCalc && (
-            <DesmosSheet
-              onClose={() => {
-                LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut)
-                setShowCalc(false)
-              }}
-              selectedAnswer={selectedChoice}
-              gridInAnswer={gridInAnswer}
-              isGridIn={isGridIn}
-            />
-          )}
-          {showRefSheet && (
-            <RefSheet
-              onClose={() => {
-                LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut)
-                setShowRefSheet(false)
-              }}
-              selectedAnswer={selectedChoice}
-              gridInAnswer={gridInAnswer}
-              isGridIn={isGridIn}
-            />
-          )}
+      {/* Sheet zone — always mounted so the Desmos iframe is never destroyed.
+          Height collapses to 0 when no sheet is active, preserving calculator state. */}
+      <View style={[
+        styles.sheetZone,
+        !(showCalc || showRefSheet) && { height: 0, overflow: 'hidden', borderTopWidth: 0 },
+      ]}>
+        {/* DesmosSheet stays mounted permanently — iframe keeps its state across open/close */}
+        <View style={{ flex: 1, display: showCalc ? 'flex' : 'none' as any }}>
+          <DesmosSheet
+            visible={showCalc}
+            onClose={() => {
+              LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut)
+              setShowCalc(false)
+            }}
+            selectedAnswer={selectedChoice}
+            gridInAnswer={gridInAnswer}
+            isGridIn={isGridIn}
+          />
         </View>
-      )}
+        {showRefSheet && (
+          <RefSheet
+            onClose={() => {
+              LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut)
+              setShowRefSheet(false)
+            }}
+            selectedAnswer={selectedChoice}
+            gridInAnswer={gridInAnswer}
+            isGridIn={isGridIn}
+          />
+        )}
+      </View>
 
       {/* ── Action bar — in-flow, always visible ─────────────────────────────── */}
       <View style={styles.actionBar}>
