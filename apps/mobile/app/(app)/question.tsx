@@ -130,74 +130,81 @@ const sheetBarStyles = StyleSheet.create({
 })
 
 function DesmosSheet({ onClose, selectedAnswer, gridInAnswer, isGridIn, visible }: SheetProps & { visible: boolean }) {
-  const translateY = useRef(new Animated.Value(visible ? 0 : SHEET_HEIGHT)).current
+  // On narrow web screens (phones), the mobile keyboard covers the bottom-sheet
+  // expression row. Use a full-screen fixed overlay instead so the keyboard
+  // only covers the bottom of the full screen, leaving Desmos fully visible.
+  const isMobileWeb = Platform.OS === 'web' && typeof window !== 'undefined' && window.innerWidth <= 768
 
+  const translateY = useRef(new Animated.Value(visible ? 0 : SHEET_HEIGHT)).current
   useEffect(() => {
+    if (isMobileWeb) return
     if (visible) {
-      Animated.spring(translateY, {
-        toValue: 0,
-        useNativeDriver: true,
-        tension: 65,
-        friction: 11,
-      }).start()
+      Animated.spring(translateY, { toValue: 0, useNativeDriver: true, tension: 65, friction: 11 }).start()
     } else {
       Animated.timing(translateY, { toValue: SHEET_HEIGHT, duration: 220, useNativeDriver: true }).start()
     }
   }, [visible])
 
-  function close() {
-    onClose()
-  }
+  const IFrameEl = Platform.OS === 'web' ? (() => {
+    const IFrame = 'iframe' as unknown as React.ComponentType<React.IframeHTMLAttributes<HTMLIFrameElement>>
+    return (
+      <IFrame
+        src="https://www.desmos.com/calculator"
+        style={{ width: '100%', height: '100%', border: 'none', display: 'block' } as React.CSSProperties}
+        title="Desmos Graphing Calculator"
+        allow="fullscreen"
+      />
+    )
+  })() : (
+    <View style={styles.nativeCalcFallback}>
+      <Text style={styles.nativeCalcText}>Desmos Calculator</Text>
+      <Text style={styles.nativeCalcSub}>Tap to open in your browser</Text>
+      <TouchableOpacity
+        style={styles.nativeCalcButton}
+        onPress={() => { const { Linking } = require('react-native'); Linking.openURL('https://www.desmos.com/calculator') }}
+        activeOpacity={0.8}
+      >
+        <Text style={styles.nativeCalcButtonText}>Open Desmos →</Text>
+      </TouchableOpacity>
+    </View>
+  )
 
-  return (
-    <Animated.View style={[styles.sheet, { transform: [{ translateY }] }]}>
+  const header = (
+    <>
       <View style={styles.sheetHandle}>
         <View style={styles.sheetPill} />
-        <TouchableOpacity onPress={close} style={styles.sheetClose}>
+        <TouchableOpacity onPress={onClose} style={styles.sheetClose}>
           <Text style={styles.sheetCloseText}>✕ Close</Text>
         </TouchableOpacity>
       </View>
-      <AnswerStatusBanner
-        selectedAnswer={selectedAnswer}
-        gridInAnswer={gridInAnswer}
-        isGridIn={isGridIn}
-      />
-      {Platform.OS === 'web' ? (
-        (() => {
-          const IFrame = 'iframe' as unknown as React.ComponentType<React.IframeHTMLAttributes<HTMLIFrameElement>>
-          return (
-            <IFrame
-              src="https://www.desmos.com/calculator"
-              style={{
-                width: '100%',
-                flex: 1,
-                border: 'none',
-                display: 'block',
-                overflow: 'auto',
-                WebkitOverflowScrolling: 'touch',
-              } as React.CSSProperties}
-              title="Desmos Graphing Calculator"
-              allow="fullscreen"
-              scrolling="yes"
-            />
-          )
-        })()
-      ) : (
-        <View style={styles.nativeCalcFallback}>
-          <Text style={styles.nativeCalcText}>Desmos Calculator</Text>
-          <Text style={styles.nativeCalcSub}>Tap to open in your browser</Text>
-          <TouchableOpacity
-            style={styles.nativeCalcButton}
-            onPress={() => {
-              const { Linking } = require('react-native')
-              Linking.openURL('https://www.desmos.com/calculator')
-            }}
-            activeOpacity={0.8}
-          >
-            <Text style={styles.nativeCalcButtonText}>Open Desmos →</Text>
-          </TouchableOpacity>
-        </View>
-      )}
+      <AnswerStatusBanner selectedAnswer={selectedAnswer} gridInAnswer={gridInAnswer} isGridIn={isGridIn} />
+    </>
+  )
+
+  if (isMobileWeb) {
+    // Full-screen overlay — always mounted, opacity-hidden when closed so iframe state is preserved.
+    // position:fixed escapes the bottom-sheet container so the keyboard can't cover the content.
+    return (
+      <View
+        pointerEvents={visible ? 'auto' : 'none'}
+        style={[styles.sheet, {
+          position: 'fixed' as any,
+          top: 0, left: 0, right: 0, bottom: 0,
+          zIndex: 999,
+          opacity: visible ? 1 : 0,
+        }]}
+      >
+        {header}
+        <View style={{ flex: 1 }}>{IFrameEl}</View>
+      </View>
+    )
+  }
+
+  // Desktop / native: sliding bottom sheet
+  return (
+    <Animated.View style={[styles.sheet, { transform: [{ translateY }] }]}>
+      {header}
+      {IFrameEl}
     </Animated.View>
   )
 }

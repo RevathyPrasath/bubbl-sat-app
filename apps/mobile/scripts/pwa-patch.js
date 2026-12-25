@@ -26,10 +26,20 @@ const pwaHead = `
   <link rel="apple-touch-icon" href="/assets/icon.png" />`
 
 let html = fs.readFileSync(indexPath, 'utf8')
+
+// Fix viewport: interactive-widget=resizes-visual prevents the layout
+// viewport from shrinking when the mobile keyboard opens.
+html = html.replace(
+  /content="width=device-width, initial-scale=1, shrink-to-fit=no"/,
+  'content="width=device-width, initial-scale=1, shrink-to-fit=no, interactive-widget=resizes-visual"'
+)
+console.log('Updated viewport meta for mobile keyboard handling')
+
 if (html.includes('rel="manifest"')) {
   console.log('PWA tags already present, skipping patch.')
 } else {
   html = html.replace('</head>', pwaHead + '\n</head>')
-  fs.writeFileSync(indexPath, html)
   console.log('Injected PWA meta tags into dist/index.html')
 }
+
+fs.writeFileSync(indexPath, html)
