@@ -136,6 +136,10 @@ function DesmosSheet({ onClose, selectedAnswer, gridInAnswer, isGridIn, visible 
   const isMobileWeb = Platform.OS === 'web' && typeof window !== 'undefined' && window.innerWidth <= 768
 
   const translateY = useRef(new Animated.Value(visible ? 0 : SHEET_HEIGHT)).current
+  // Ref to the iframe so we can reload it when the user collapses the Desmos
+  // expression panel (the << button) and can't get it back via the tiny >> button.
+  const iframeRef = useRef<HTMLIFrameElement | null>(null)
+
   useEffect(() => {
     if (isMobileWeb) return
     if (visible) {
@@ -145,10 +149,18 @@ function DesmosSheet({ onClose, selectedAnswer, gridInAnswer, isGridIn, visible 
     }
   }, [visible])
 
+  function resetDesmos() {
+    if (iframeRef.current) {
+      // Reassigning src reloads the iframe, restoring the full Desmos UI
+      iframeRef.current.src = 'https://www.desmos.com/calculator'
+    }
+  }
+
   const IFrameEl = Platform.OS === 'web' ? (() => {
-    const IFrame = 'iframe' as unknown as React.ComponentType<React.IframeHTMLAttributes<HTMLIFrameElement>>
+    const IFrame = 'iframe' as unknown as React.ComponentType<React.IframeHTMLAttributes<HTMLIFrameElement> & { ref?: any }>
     return (
       <IFrame
+        ref={iframeRef}
         src="https://www.desmos.com/calculator"
         style={{ width: '100%', height: '100%', border: 'none', display: 'block' } as React.CSSProperties}
         title="Desmos Graphing Calculator"
@@ -173,6 +185,11 @@ function DesmosSheet({ onClose, selectedAnswer, gridInAnswer, isGridIn, visible 
     <>
       <View style={styles.sheetHandle}>
         <View style={styles.sheetPill} />
+        {/* Reset reloads the iframe — restores the expression panel if the user
+            accidentally collapsed it with Desmos's own << button */}
+        <TouchableOpacity onPress={resetDesmos} style={styles.sheetReset}>
+          <Text style={styles.sheetResetText}>↺ Reset</Text>
+        </TouchableOpacity>
         <TouchableOpacity onPress={onClose} style={styles.sheetClose}>
           <Text style={styles.sheetCloseText}>✕ Close</Text>
         </TouchableOpacity>
@@ -1351,6 +1368,8 @@ const styles = StyleSheet.create({
   },
   sheetClose: { position: 'absolute', right: 16, paddingVertical: 6, paddingHorizontal: 10 },
   sheetCloseText: { color: Colors.textSecondary, fontSize: 14, fontWeight: '600' },
+  sheetReset: { position: 'absolute', left: 16, paddingVertical: 6, paddingHorizontal: 10 },
+  sheetResetText: { color: Colors.textSecondary, fontSize: 14, fontWeight: '600' },
 
   // Reference sheet content
   refContent: { padding: 16, paddingBottom: 32 },
